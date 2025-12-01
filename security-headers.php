@@ -2,7 +2,7 @@
 /*
 Plugin Name: Security Headers
 Description: Aggiunge header di sicurezza e nonce per CSP con pannello di configurazione.
-Version:     1.3
+Version:     1.3.1
 Author:      VitaminaStudio.it
 Author URI:  https://vitaminastudio.it
 */
@@ -142,6 +142,7 @@ function vsh_options_page() {
     <?php
 }
 
+// Genera nonce all'init
 add_action('init', function() {
     if ( is_admin() ) {
         return;
@@ -160,13 +161,14 @@ add_action('init', function() {
     $nonce = base64_encode(random_bytes(16));
     define('CG_CSP_NONCE', $nonce);
 
-    // Aggiunge il filtro CSP
-    add_filter('wp_headers', 'cg_add_security_headers', 10, 1);
-
     // Aggiunge nonce agli script e stili inline gestiti da WP
     add_filter('script_loader_tag', 'cg_add_nonce_script', 10, 3);
     add_filter('style_loader_tag', 'cg_add_nonce_style', 10, 4);
 }, 1);
+
+// Aggiunge gli header di sicurezza
+add_action('send_headers', 'cg_send_security_headers', 10);
+add_filter('wp_headers', 'cg_add_security_headers', 10, 1);
 
 /**
  * Aggiunge il nonce al tag <script>
@@ -189,9 +191,35 @@ function cg_add_nonce_style($html, $handle, $href, $media) {
 }
 
 /**
- * Aggiunge header di sicurezza incluso CSP con nonce
+ * Invia direttamente gli header di sicurezza
+ */
+function cg_send_security_headers() {
+    if ( is_admin() ) {
+        return;
+    }
+    
+    $headers = cg_build_security_headers();
+    foreach ($headers as $key => $value) {
+        header($key . ': ' . $value);
+    }
+}
+
+/**
+ * Aggiunge header di sicurezza incluso CSP con nonce (per wp_headers filter)
  */
 function cg_add_security_headers($headers) {
+    if ( is_admin() ) {
+        return $headers;
+    }
+    
+    $security_headers = cg_build_security_headers();
+    return array_merge($headers, $security_headers);
+}
+
+/**
+ * Costruisce l'array degli header di sicurezza
+ */
+function cg_build_security_headers() {
     $nonce = defined('CG_CSP_NONCE') ? CG_CSP_NONCE : '';
     $options = get_option('vsh_options', array());
     $exceptions = vsh_get_exceptions_list();
