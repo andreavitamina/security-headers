@@ -12,7 +12,7 @@ add_action('admin_menu', 'vsh_add_admin_menu');
 add_action('admin_init', 'vsh_settings_init');
 
 function vsh_add_admin_menu() {
-    add_management_page(
+    add_options_page(
         'Vit Security Headers',
         'Vit Security Headers',
         'manage_options',
