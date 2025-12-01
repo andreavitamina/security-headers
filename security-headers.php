@@ -2,7 +2,7 @@
 /*
 Plugin Name: Security Headers
 Description: Aggiunge header di sicurezza e nonce per CSP con pannello di configurazione.
-Version:     1.3.1
+Version:     1.3.2
 Author:      VitaminaStudio.it
 Author URI:  https://vitaminastudio.it
 */
@@ -142,6 +142,9 @@ function vsh_options_page() {
     <?php
 }
 
+// Invia gli header il prima possibile
+add_action('template_redirect', 'cg_send_security_headers', 1);
+
 // Genera nonce all'init
 add_action('init', function() {
     if ( is_admin() ) {
@@ -158,17 +161,15 @@ add_action('init', function() {
     }
 
     // Genera nonce e rendilo disponibile globalmente
-    $nonce = base64_encode(random_bytes(16));
-    define('CG_CSP_NONCE', $nonce);
+    if (!defined('CG_CSP_NONCE')) {
+        $nonce = base64_encode(random_bytes(16));
+        define('CG_CSP_NONCE', $nonce);
+    }
 
     // Aggiunge nonce agli script e stili inline gestiti da WP
     add_filter('script_loader_tag', 'cg_add_nonce_script', 10, 3);
     add_filter('style_loader_tag', 'cg_add_nonce_style', 10, 4);
 }, 1);
-
-// Aggiunge gli header di sicurezza
-add_action('send_headers', 'cg_send_security_headers', 10);
-add_filter('wp_headers', 'cg_add_security_headers', 10, 1);
 
 /**
  * Aggiunge il nonce al tag <script>
@@ -198,9 +199,14 @@ function cg_send_security_headers() {
         return;
     }
     
+    // Non inviare header se già inviati
+    if ( headers_sent() ) {
+        return;
+    }
+    
     $headers = cg_build_security_headers();
     foreach ($headers as $key => $value) {
-        header($key . ': ' . $value);
+        header($key . ': ' . $value, true);
     }
 }
 
